@@ -47,6 +47,7 @@ def fake(tmp_path, monkeypatch):
     config.write_text(json.dumps({"cookie": COOKIE, "permissions": ["*"]}))
     monkeypatch.setattr(ab, "CONFIG_PATH", config)
     monkeypatch.setattr(ab, "CACHE_PATH", tmp_path / "order_cache.json")
+    monkeypatch.setattr(ab, "_login_loaded", False)
     monkeypatch.setattr(ab, "_refreshed", False)
     monkeypatch.setattr(ab, "session", ab.requests.Session())
 
@@ -131,6 +132,18 @@ def test_search_ignores_a_saved_login(fake, monkeypatch):
     fake.routes["GetProductSearch"] = {"productSearch": {}}
     run_script("search", {"query": "φέτα"}, monkeypatch)
     assert not ab.session.cookies
+
+
+def test_a_refused_search_does_not_ask_for_a_login(fake, monkeypatch, capsys):
+    ab.session.cookies.clear()
+    monkeypatch.setattr(ab, "_login_loaded", False)
+    fake.routes["GetProductSearch"] = Response(403, {"errors": [{"message": "Forbidden", "extensions": {"code": "FORBIDDEN"}}]})
+    with pytest.raises(SystemExit):
+        run_script("search", {"query": "φέτα"}, monkeypatch)
+    error = capsys.readouterr().err
+    assert "ab.gr refused the request: Forbidden" in error
+    assert "Not logged in" not in error and "logged the plugin out" not in error
+    assert ops(fake) == ["GetProductSearch"]
 
 
 def test_an_expired_login_is_refreshed_once_and_retried(fake):

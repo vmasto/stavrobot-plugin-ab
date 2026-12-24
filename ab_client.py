@@ -52,6 +52,7 @@ SETUP_HELP = (
 
 _started = time.monotonic()
 session = requests.Session()
+_login_loaded = False
 _refreshed = False
 
 
@@ -98,6 +99,7 @@ def load_cookies() -> None:
     calls, so the plugin keeps the current set in `session_cookies` and only goes back
     to `cookie` when the user pastes a new one.
     """
+    global _login_loaded
     config = load_config()
     pasted = str(config.get("cookie") or "").strip()
     if not pasted:
@@ -111,6 +113,7 @@ def load_cookies() -> None:
         raise ToolError(SETUP_HELP)
     for name, value in cookies.items():
         session.cookies.set(name, value, domain=".ab.gr", path="/")
+    _login_loaded = True
 
 
 def save_cookies() -> None:
@@ -195,13 +198,15 @@ def gql(name: str, query: str, variables: dict | None = None) -> dict:
     response = send(body)
     data = json_body(response)
     errors = data.get("errors") or []
-    if (errors or not response.ok) and not _refreshed and is_auth_error(response, errors):
+    if (errors or not response.ok) and _login_loaded and not _refreshed and is_auth_error(response, errors):
         refresh()
         response = send(body)
         data = json_body(response)
         errors = data.get("errors") or []
     if errors:
         if is_auth_error(response, errors):
+            if not _login_loaded:
+                raise ToolError(f"ab.gr refused the request: {error_text(errors)}. A login won't help, try again later.")
             raise ToolError("ab.gr refused the login. " + SETUP_HELP)
         raise ToolError(f"ab.gr: {error_text(errors)}")
     if not response.ok:
