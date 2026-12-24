@@ -4,7 +4,9 @@ Run with: uv run --with pytest --with requests pytest tests
 """
 
 import importlib.util
+import io
 import json
+import runpy
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -104,6 +106,31 @@ def test_missing_login_cookies_explain_the_setup(fake):
     fake.config.write_text(json.dumps({"cookie": "_abck=x"}))
     with pytest.raises(ab.ToolError, match="Cookie request header"):
         ab.load_cookies()
+
+
+def run_script(name, params, monkeypatch):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(params)))
+    runpy.run_path(str(ROOT / name / "run.py"), run_name="__main__")
+
+
+def test_only_search_runs_without_a_cookie(fake, monkeypatch, capsys):
+    fake.config.unlink()
+    ab.session.cookies.clear()
+    fake.routes["GetProductSearch"] = {"productSearch": {"products": [{"code": "F1"}], "pagination": {"totalResults": 1}}}
+    run_script("search", {"query": "φέτα"}, monkeypatch)
+    assert json.loads(capsys.readouterr().out)["products"] == [{"code": "F1"}]
+
+    with pytest.raises(SystemExit):
+        run_script("cart", {}, monkeypatch)
+    assert "Not logged in" in capsys.readouterr().err
+    assert ops(fake) == ["GetProductSearch"]
+
+
+def test_search_ignores_a_saved_login(fake, monkeypatch):
+    ab.session.cookies.clear()
+    fake.routes["GetProductSearch"] = {"productSearch": {}}
+    run_script("search", {"query": "φέτα"}, monkeypatch)
+    assert not ab.session.cookies
 
 
 def test_an_expired_login_is_refreshed_once_and_retried(fake):

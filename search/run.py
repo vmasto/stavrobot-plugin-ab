@@ -28,4 +28,5 @@ def main(params: dict) -> dict:
 
 
 if __name__ == "__main__":
-    ab.run(main)
+    # ab.gr's search is public. Sending the login would only make search fail when it expires.
+    ab.run(main, login=False)
