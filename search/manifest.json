@@ -1,6 +1,6 @@
 {
   "name": "search",
-  "description": "Search the ab.gr catalog. Product names are in Greek, so search in Greek. For something the user buys regularly, use my_products first to get the exact product they usually buy.",
+  "description": "Search the ab.gr catalog. Works without a login, so prices, stock and promotions may differ from what the user's account and delivery area get. Product names are in Greek, so search in Greek. For something the user buys regularly, use my_products first to get the exact product they usually buy. If that says it isn't logged in, search here instead.",
   "entrypoint": "run.py",
   "parameters": {
     "query": {
